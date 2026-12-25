@@ -42,6 +42,18 @@ resource "aws_eip" "nat" {
   }
 }
 
+
+# Elastic IP du NAT Gateway en AZ2
+resource "aws_eip" "nat_az2" {
+  domain = "vpc"
+
+  tags = {
+    Name    = "${var.project_name}-nat-eip-az2"
+    Project = var.project_name
+  }
+}
+
+
 # NAT Gateway dans le premier sous-reseau public
 resource "aws_nat_gateway" "main" {
   allocation_id = aws_eip.nat.id
@@ -57,7 +69,26 @@ resource "aws_nat_gateway" "main" {
   ]
 }
 
-# Table de routage privee
+
+# NAT Gateway de la deuxieme zone de disponibilite
+resource "aws_nat_gateway" "az2" {
+  allocation_id = aws_eip.nat_az2.id
+
+  # Sous-reseau public de eu-west-3b
+  subnet_id = aws_subnet.public[1].id
+
+  depends_on = [
+    aws_route_table_association.public
+  ]
+
+  tags = {
+    Name    = "${var.project_name}-nat-az2"
+    Project = var.project_name
+  }
+}
+
+
+# Table de routage privee pour AZ1
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
 
@@ -72,10 +103,35 @@ resource "aws_route_table" "private" {
   }
 }
 
-# Association des deux sous-reseaux prives
+
+# Table de routage privee pour AZ2
+resource "aws_route_table" "private_az2" {
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.az2.id
+  }
+
+  tags = {
+    Name    = "${var.project_name}-private-rt-az2"
+    Project = var.project_name
+  }
+}
+
+
+
+# Association des sous-reseaux prives
+# a leur table de routage respective
 resource "aws_route_table_association" "private" {
   count = length(aws_subnet.private)
 
-  subnet_id      = aws_subnet.private[count.index].id
-  route_table_id = aws_route_table.private.id
+  subnet_id = aws_subnet.private[count.index].id
+
+  route_table_id = (
+    count.index == 0
+    ? aws_route_table.private.id
+    : aws_route_table.private_az2.id
+  )
 }
+
