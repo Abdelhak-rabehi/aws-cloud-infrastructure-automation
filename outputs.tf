@@ -65,3 +65,22 @@ output "network_acl_id" {
   description = "Identifiant de la Network ACL"
   value       = aws_network_acl.main.id
 }
+
+
+# Identifiant du NAT Gateway en AZ2
+output "nat_gateway_az2_id" {
+  description = "ID du NAT Gateway de eu-west-3b"
+  value       = aws_nat_gateway.az2.id
+}
+
+# Adresse IP publique du NAT Gateway en AZ2
+output "nat_gateway_az2_public_ip" {
+  description = "Elastic IP du deuxieme NAT Gateway"
+  value       = aws_eip.nat_az2.public_ip
+}
+
+# Deuxieme table de routage privee
+output "private_route_table_az2_id" {
+  description = "Table de routage privee de eu-west-3b"
+  value       = aws_route_table.private_az2.id
+}
